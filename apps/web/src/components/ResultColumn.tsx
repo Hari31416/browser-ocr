@@ -26,15 +26,24 @@ interface Props {
   onPickChange?: (modelId: string, variantId: string) => void
 }
 
-function WorkingBox({ slot }: { slot: SlotRun }) {
+/** `quiet`: the toolbar already shows this slot's progress (single mode), so don't repeat it. */
+function WorkingBox({ slot, pageIdx, quiet = false }: { slot: SlotRun; pageIdx: number; quiet?: boolean }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
-      <div className="w-full max-w-sm">
-        <ProgressBar fraction={slot.fraction} />
-      </div>
-      <p className="text-sm text-muted-foreground">
-        {slot.status} · <Elapsed since={slot.since} />
-      </p>
+      {quiet ? (
+        <p className="text-sm text-muted-foreground">
+          {slot.phase === 'loading' ? 'Loading models…' : `Reading page ${pageIdx + 1}…`}
+        </p>
+      ) : (
+        <>
+          <div className="w-full max-w-sm">
+            <ProgressBar fraction={slot.fraction} />
+          </div>
+          <p className="text-sm text-muted-foreground">
+            {slot.status} · <Elapsed since={slot.since} />
+          </p>
+        </>
+      )}
       {slot.phase === 'loading' && (
         <p className="max-w-sm text-xs text-muted-foreground/80">
           Models are downloaded once and kept in this browser. OCR runs on one thread: expect a few seconds per page.
@@ -104,7 +113,7 @@ export function ResultColumn({ slot, pageIdx, view, overlay, compare, label = ''
           ) : slot.phase === 'error' ? (
             <ErrorBox name={slot.manifest.name} error={slot.error} />
           ) : working ? (
-            <WorkingBox slot={slot} />
+            <WorkingBox slot={slot} pageIdx={pageIdx} quiet />
           ) : (
             <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
               This model returned nothing for page {pageIdx + 1}.
@@ -161,7 +170,7 @@ export function ResultColumn({ slot, pageIdx, view, overlay, compare, label = ''
         {slot.phase === 'error' && !page ? (
           <ErrorBox name={slot.manifest.name} error={slot.error} />
         ) : !page && working && !delta ? (
-          <WorkingBox slot={slot} />
+          <WorkingBox slot={slot} pageIdx={pageIdx} />
         ) : !page && slot.phase === 'done' ? (
           <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
             This model returned nothing for page {pageIdx + 1}.
