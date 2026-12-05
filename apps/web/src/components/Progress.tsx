@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
+import { cn } from '@/lib/utils'
 
-export function ProgressBar({ fraction }: { fraction: number | null }) {
+export function ProgressBar({ fraction, className }: { fraction: number | null; className?: string }) {
   return (
     <div
-      className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
+      className={cn('h-1.5 w-full overflow-hidden rounded-full bg-muted', className)}
       role="progressbar"
       aria-valuenow={fraction == null ? undefined : Math.round(fraction * 100)}
     >
@@ -20,10 +21,12 @@ export function ProgressBar({ fraction }: { fraction: number | null }) {
 }
 
 export function Elapsed({ since }: { since: number }) {
-  const [, tick] = useState(0)
+  const [elapsed, setElapsed] = useState(0)
   useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 200)
+    const update = () => setElapsed(Math.max(0, (performance.now() - since) / 1000))
+    update()
+    const t = setInterval(update, 200)
     return () => clearInterval(t)
-  }, [])
-  return <>{((performance.now() - since) / 1000).toFixed(1)}s</>
+  }, [since])
+  return <span className="tabular-nums">{elapsed.toFixed(1)}s</span>
 }

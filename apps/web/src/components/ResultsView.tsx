@@ -1,13 +1,30 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { CopyButton } from '@/components/CopyButton'
 import type { Overlay } from '@/components/PageViewer'
-import { ResultColumn, type View } from '@/components/ResultColumn'
+import { Elapsed, ProgressBar } from '@/components/Progress'
+import { ResultColumn } from '@/components/ResultColumn'
+import { slotStats, type View } from '@/lib/format'
+import { pageToJson } from '@/lib/json'
 import { slotPageCount, type SlotRun } from '@/hooks/useOcrRun'
 
-/** Shared page navigation, view tab and overlay choice over one column per slot, aligned by page index. */
-export function ResultsView({ name, slots }: { name: string; slots: SlotRun[] }) {
+interface Pick {
+  modelId: string
+  variantId: string
+}
+
+interface Props {
+  slots: SlotRun[]
+  picks?: Pick[]
+  busy: boolean
+  onPickChange?: (slot: number, modelId: string, variantId: string) => void
+  banner?: React.ReactNode
+}
+
+/** Shared page navigation, view tab, overlay choice and split-pane results workspace. */
+export function ResultsView({ slots, picks, busy, onPickChange, banner }: Props) {
   const [pageIdx, setPageIdx] = useState(0)
   const [view, setView] = useState<View>('rendered')
   const [overlay, setOverlay] = useState<Overlay>('lines')
@@ -16,6 +33,13 @@ export function ResultsView({ name, slots }: { name: string; slots: SlotRun[] })
   const count = Math.max(1, ...slots.map(slotPageCount))
   const idx = Math.min(pageIdx, count - 1)
   const pending = slots.some((s) => !s.pages[idx] && s.phase !== 'error')
+
+  const single = !compare ? slots[0] : undefined
+  const singlePage = single?.pages[idx]
+  const singleWorking = single ? single.phase === 'loading' || single.phase === 'running' : false
+  const singleJson = useMemo(() => (singlePage ? pageToJson(singlePage) : ''), [singlePage])
+  const singleMarkdown = singlePage?.markdown ?? single?.deltas[idx] ?? ''
+  const singleCopy = view === 'json' ? singleJson : singleMarkdown
 
   useEffect(() => {
     if (count < 2) return
@@ -29,40 +53,91 @@ export function ResultsView({ name, slots }: { name: string; slots: SlotRun[] })
   }, [count])
 
   return (
-    <section className="flex flex-col gap-4">
-      {compare && <p className="font-medium">{name}</p>}
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        {count > 1 && (
-          <div className="flex items-center gap-1">
-            <Button variant="outline" size="icon" aria-label="Previous page" disabled={idx === 0} onClick={() => setPageIdx(idx - 1)}>
-              <ChevronLeft />
-            </Button>
-            <span className="min-w-28 text-center text-sm tabular-nums">
-              Page {idx + 1} of {count}
-              {pending && <span className="text-muted-foreground"> · pending</span>}
-            </span>
-            <Button variant="outline" size="icon" aria-label="Next page" disabled={idx >= count - 1} onClick={() => setPageIdx(idx + 1)}>
-              <ChevronRight />
-            </Button>
-          </div>
-        )}
-        <Tabs value={view} onValueChange={(v) => setView(v as View)}>
-          <TabsList>
-            <TabsTrigger value="rendered">Rendered</TabsTrigger>
-            <TabsTrigger value="markdown">Markdown</TabsTrigger>
-            <TabsTrigger value="json">JSON</TabsTrigger>
-          </TabsList>
-        </Tabs>
-        <Tabs value={overlay} onValueChange={(v) => setOverlay(v as Overlay)}>
-          <TabsList>
-            <TabsTrigger value="lines">Text lines</TabsTrigger>
-            <TabsTrigger value="blocks">Layout blocks</TabsTrigger>
-            <TabsTrigger value="off">Plain</TabsTrigger>
-          </TabsList>
-        </Tabs>
+    <section className="flex min-h-0 flex-1 flex-col">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-3 py-1.5 sm:px-4">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+          {count > 1 && (
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="Previous page"
+                disabled={idx === 0}
+                onClick={() => setPageIdx(idx - 1)}
+              >
+                <ChevronLeft />
+              </Button>
+              <span className="min-w-26 text-center text-xs font-medium tabular-nums">
+                Page {idx + 1} of {count}
+                {pending && <span className="font-normal text-muted-foreground"> · pending</span>}
+              </span>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                aria-label="Next page"
+                disabled={idx >= count - 1}
+                onClick={() => setPageIdx(idx + 1)}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
+          )}
+
+          <Tabs value={view} onValueChange={(v) => setView(v as View)}>
+            <TabsList className="h-7">
+              <TabsTrigger value="rendered" className="px-2 text-xs">
+                Rendered
+              </TabsTrigger>
+              <TabsTrigger value="markdown" className="px-2 text-xs">
+                Markdown
+              </TabsTrigger>
+              <TabsTrigger value="json" className="px-2 text-xs">
+                JSON
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+
+          <Tabs value={overlay} onValueChange={(v) => setOverlay(v as Overlay)}>
+            <TabsList className="h-7">
+              <TabsTrigger value="lines" className="px-2 text-xs">
+                Text lines
+              </TabsTrigger>
+              <TabsTrigger value="blocks" className="px-2 text-xs">
+                Layout blocks
+              </TabsTrigger>
+              <TabsTrigger value="off" className="px-2 text-xs">
+                Plain
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          {single ? (
+            <>
+              {singleWorking ? (
+                <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
+                  <div className="hidden w-24 sm:block">
+                    <ProgressBar fraction={single.fraction} />
+                  </div>
+                  <span className="max-w-52 truncate">
+                    {single.status} · <Elapsed since={single.since} />
+                  </span>
+                </div>
+              ) : (
+                <span className="text-xs text-muted-foreground tabular-nums">{slotStats(single)}</span>
+              )}
+              <CopyButton text={singleCopy} />
+            </>
+          ) : (
+            count > 1 && <span className="hidden text-xs text-muted-foreground xl:inline">Use arrow keys for pages</span>
+          )}
+        </div>
       </div>
 
-      <div className={compare ? 'grid gap-8 lg:grid-cols-2' : undefined}>
+      {banner}
+
+      <div className="grid min-h-0 flex-1 grid-cols-1 divide-y lg:grid-cols-2 lg:divide-x lg:divide-y-0">
         {slots.map((slot, i) => (
           <ResultColumn
             key={i}
@@ -70,8 +145,11 @@ export function ResultsView({ name, slots }: { name: string; slots: SlotRun[] })
             pageIdx={idx}
             view={view}
             overlay={overlay}
-            wide={!compare}
-            title={compare ? undefined : name}
+            compare={compare}
+            label={compare ? (i === 0 ? 'Left' : 'Right') : undefined}
+            pick={picks?.[i]}
+            busy={busy}
+            onPickChange={onPickChange ? (m, v) => onPickChange(i, m, v) : undefined}
           />
         ))}
       </div>

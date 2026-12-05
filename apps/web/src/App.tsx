@@ -1,12 +1,13 @@
 import { useState } from 'react'
+import { FilePlus2 } from 'lucide-react'
 import { checkRequirements } from '@browser-ocr/runtime'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Dropzone } from '@/components/Dropzone'
-import { ModelPicker, defaultVariant } from '@/components/ModelPicker'
+import { ModelPicker } from '@/components/ModelPicker'
 import { ResultsView } from '@/components/ResultsView'
 import { isSettled, useOcrRun } from '@/hooks/useOcrRun'
-import { formatBytes } from '@/lib/format'
+import { defaultVariant, formatBytes } from '@/lib/format'
 import { makeSamplePage } from '@/lib/sample'
 import { MODELS } from '@/models'
 
@@ -37,9 +38,13 @@ export default function App() {
   const [doc, setDoc] = useState<{ name: string; bytes: Uint8Array }>()
   // compare mode, heavy download: a changed pick waits for an explicit go instead of starting by itself
   const [held, setHeld] = useState(false)
+  const [dragOver, setDragOver] = useState(false)
 
   const configs = picks[mode].map(find)
-  const totalBytes = configs.reduce((n, c) => n + (c.manifest.variants.find((v) => v.id === c.variantId)?.downloadBytes ?? 0), 0)
+  const totalBytes = configs.reduce(
+    (n, c) => n + (c.manifest.variants.find((v) => v.id === c.variantId)?.downloadBytes ?? 0),
+    0,
+  )
   const heavy = mode === 'compare' && totalBytes > HEAVY_BYTES
   const busy = run.kind === 'active' && !isSettled(run)
   const single = configs[0]
@@ -58,13 +63,16 @@ export default function App() {
   const onFile = async (f: File) => open(f.name, new Uint8Array(await f.arrayBuffer()))
   const onSample = async () => open('sample-page.png', await makeSamplePage())
 
-  // changing a pick re-runs the current document, as the demos do
+  // changing a pick re-runs the current document
   const change = (slot: number, modelId: string, variantId: string) => {
     const next = picks[mode].map((p, i) => (i === slot ? { modelId, variantId } : p))
     setPicks({ ...picks, [mode]: next })
     if (!doc || run.kind === 'idle') return
     const cfgs = next.map(find)
-    const bytes = cfgs.reduce((n, c) => n + (c.manifest.variants.find((v) => v.id === c.variantId)?.downloadBytes ?? 0), 0)
+    const bytes = cfgs.reduce(
+      (n, c) => n + (c.manifest.variants.find((v) => v.id === c.variantId)?.downloadBytes ?? 0),
+      0,
+    )
     if (mode === 'compare' && bytes > HEAVY_BYTES) setHeld(true)
     else go(cfgs)
   }
@@ -81,83 +89,159 @@ export default function App() {
   }
 
   const models = [...new Map(configs.map((c) => [c.manifest.id, c.manifest])).values()]
+  const compareUnsupported =
+    mode === 'compare' && run.kind === 'idle'
+      ? configs
+          .map((c) => ({ name: c.manifest.name, req: checkRequirements(c.manifest.requirements) }))
+          .filter((x) => !x.req.ok)
+      : []
+
+  const heavyBanner = heavy ? (
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 border-b bg-amber-500/10 px-4 py-1.5 text-xs text-amber-800 dark:text-amber-300">
+      <span>These two variants download about {formatBytes(totalBytes)} together the first time.</span>
+      {held && doc && (
+        <button type="button" className="font-medium underline underline-offset-4 hover:opacity-80" onClick={() => go()}>
+          Run the comparison now
+        </button>
+      )}
+    </div>
+  ) : null
 
   return (
-    <div className="mx-auto flex min-h-svh max-w-6xl flex-col gap-8 px-4 py-10 sm:px-6">
-      <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-3xl font-semibold tracking-tight">Browser OCR</h1>
+    <div
+      className="relative flex min-h-svh flex-col bg-background lg:h-dvh lg:overflow-hidden"
+      onDragOver={(e) => {
+        if (run.kind === 'active' && !busy && e.dataTransfer.types.includes('Files')) {
+          e.preventDefault()
+          setDragOver(true)
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragOver(false)
+      }}
+      onDrop={(e) => {
+        if (run.kind === 'active' && !busy && e.dataTransfer.files[0]) {
+          e.preventDefault()
+          setDragOver(false)
+          void onFile(e.dataTransfer.files[0])
+        } else {
+          setDragOver(false)
+        }
+      }}
+    >
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-3 py-2 sm:px-4">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="text-base font-semibold tracking-tight whitespace-nowrap">Browser OCR</h1>
+
           <Tabs value={mode} onValueChange={(v) => changeMode(v as Mode)}>
-            <TabsList>
-              <TabsTrigger value="single" disabled={busy}>Single</TabsTrigger>
-              <TabsTrigger value="compare" disabled={busy}>Compare</TabsTrigger>
+            <TabsList className="h-7">
+              <TabsTrigger value="single" disabled={busy} className="px-2.5 text-xs">
+                Single
+              </TabsTrigger>
+              <TabsTrigger value="compare" disabled={busy} className="px-2.5 text-xs">
+                Compare
+              </TabsTrigger>
             </TabsList>
           </Tabs>
+
+          {mode === 'single' && (
+            <ModelPicker
+              label=""
+              modelId={picks.single[0].modelId}
+              variantId={configs[0].variantId}
+              disabled={busy}
+              onChange={(m, v) => change(0, m, v)}
+            />
+          )}
         </div>
-        <p className="max-w-2xl text-muted-foreground">
-          OCR models running entirely in this tab. Your document is never uploaded; only the model files are
-          downloaded, once.
-        </p>
+
+        {run.kind === 'active' && (
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="max-w-44 truncate text-xs text-muted-foreground sm:max-w-64" title={run.name}>
+              {run.name}
+            </span>
+            <Button variant="outline" size="sm" onClick={newDocument}>
+              <FilePlus2 className="size-3.5" />
+              New document
+            </Button>
+          </div>
+        )}
       </header>
 
-      <div className="flex flex-col gap-4">
-        <div className="flex items-start justify-between gap-3">
-          <div className={mode === 'compare' ? 'grid min-w-0 flex-1 gap-6 lg:grid-cols-2' : 'min-w-0'}>
-            {picks[mode].map((p, i) => (
+      {mode === 'compare' && run.kind === 'idle' && (
+        <div className="grid shrink-0 grid-cols-1 divide-y border-b bg-muted/20 lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          {picks.compare.map((p, i) => (
+            <div key={i} className="flex items-center gap-2.5 px-3 py-2 sm:px-4">
+              <span className="text-xs font-medium text-muted-foreground">{i === 0 ? 'Left' : 'Right'}</span>
               <ModelPicker
-                key={i}
-                label={mode === 'compare' ? (i === 0 ? 'Left' : 'Right') : ''}
+                label={i === 0 ? 'Left' : 'Right'}
                 modelId={p.modelId}
                 variantId={configs[i].variantId}
                 disabled={busy}
                 onChange={(m, v) => change(i, m, v)}
               />
-            ))}
-          </div>
-          {run.kind !== 'idle' && (
-            <Button variant="outline" onClick={newDocument}>
-              New document
-            </Button>
-          )}
+            </div>
+          ))}
         </div>
+      )}
 
-        {heavy && (
-          <p className="text-sm text-amber-700 dark:text-amber-400">
-            These two variants download about {formatBytes(totalBytes)} together the first time.
-            {held && doc && (
-              <>
-                {' '}
-                <button type="button" className={link} onClick={() => go()}>
-                  Run the comparison now
-                </button>
-              </>
-            )}
-          </p>
-        )}
-      </div>
+      {run.kind === 'idle' && heavyBanner}
 
-      {mode === 'single' && !requirements.ok && (
-        <div className="rounded-2xl border border-destructive/40 p-6">
-          <p className="font-medium">{single.manifest.name} can't run in this browser</p>
-          <p className="mt-1 text-sm text-muted-foreground">{requirements.message}</p>
+      {compareUnsupported.length > 0 && (
+        <div className="shrink-0 border-b border-destructive/30 bg-destructive/5 px-4 py-2 text-xs text-destructive">
+          {compareUnsupported.map((x) => (
+            <p key={x.name}>
+              {x.name} can&apos;t run in this browser: {!x.req.ok && x.req.message}
+            </p>
+          ))}
+        </div>
+      )}
+
+      {run.kind === 'idle' && mode === 'single' && !requirements.ok && (
+        <div className="flex flex-1 items-center justify-center p-6">
+          <div className="w-full max-w-md rounded-xl border border-destructive/40 bg-destructive/5 p-6">
+            <p className="font-medium">{single.manifest.name} can&apos;t run in this browser</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">{requirements.message}</p>
+          </div>
         </div>
       )}
 
       {run.kind === 'idle' && (mode === 'compare' || requirements.ok) && <Dropzone onFile={onFile} onSample={onSample} />}
 
-      {run.kind === 'active' && <ResultsView key={run.id} name={run.name} slots={run.slots} />}
+      {run.kind === 'active' && (
+        <ResultsView
+          key={run.id}
+          slots={run.slots}
+          picks={mode === 'compare' ? picks.compare : undefined}
+          busy={busy}
+          onPickChange={mode === 'compare' ? change : undefined}
+          banner={heavyBanner}
+        />
+      )}
 
-      <footer className="mt-auto pt-6 text-xs text-muted-foreground">
-        {models.map((m) => (
-          <p key={m.id}>
-            {m.name}:{' '}
-            <a className={link} href={m.license.url} target="_blank" rel="noreferrer">
-              {m.license.name}
-            </a>
-            {m.license.note && `. ${m.license.note}`}
-          </p>
-        ))}
-      </footer>
+      {run.kind === 'idle' && (
+        <footer className="shrink-0 border-t px-4 py-2.5 text-xs text-muted-foreground">
+          <div className="flex flex-wrap gap-x-5 gap-y-1">
+            {models.map((m) => (
+              <p key={m.id}>
+                {m.name}:{' '}
+                <a className={link} href={m.license.url} target="_blank" rel="noreferrer">
+                  {m.license.name}
+                </a>
+                {m.license.note && `. ${m.license.note}`}
+              </p>
+            ))}
+          </div>
+        </footer>
+      )}
+
+      {dragOver && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-xs">
+          <div className="rounded-xl border border-dashed border-foreground/50 bg-background px-8 py-6 text-sm font-medium shadow-lg">
+            Drop to open document
+          </div>
+        </div>
+      )}
     </div>
   )
 }
