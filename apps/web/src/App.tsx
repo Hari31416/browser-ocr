@@ -3,6 +3,7 @@ import { FilePlus2 } from 'lucide-react'
 import { checkRequirements } from '@browser-ocr/runtime'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { BrandMark } from '@/components/BrandMark'
 import { Dropzone } from '@/components/Dropzone'
 import { ModelPicker } from '@/components/ModelPicker'
 import { ResultsView } from '@/components/ResultsView'
@@ -132,7 +133,10 @@ export default function App() {
     >
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-background px-3 py-2 sm:px-4">
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-base font-semibold tracking-tight whitespace-nowrap">Browser OCR</h1>
+          <h1 className="flex items-center gap-2 text-base font-semibold tracking-tight whitespace-nowrap">
+            <BrandMark className="size-5 shrink-0" />
+            <span>Browser OCR</span>
+          </h1>
 
           <Tabs value={mode} onValueChange={(v) => changeMode(v as Mode)}>
             <TabsList className="h-7">
