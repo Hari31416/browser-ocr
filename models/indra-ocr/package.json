@@ -1,0 +1,19 @@
+{
+  "name": "@browser-ocr/model-indra-ocr",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": { ".": "./src/manifest.ts" },
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@browser-ocr/protocol": "workspace:*",
+    "@browser-ocr/runtime": "workspace:*",
+    "onnxruntime-web": "1.31.1",
+    "pyodide": "314.0.8"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  }
+}
