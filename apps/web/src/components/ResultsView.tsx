@@ -6,6 +6,7 @@ import { CopyButton } from '@/components/CopyButton'
 import type { Overlay } from '@/components/PageViewer'
 import { Elapsed, ProgressBar } from '@/components/Progress'
 import { ResultColumn } from '@/components/ResultColumn'
+import { clampStage } from '@/components/SplitHandle'
 import { slotStats, type View } from '@/lib/format'
 import { pageToJson } from '@/lib/json'
 import { slotPageCount, type SlotRun } from '@/hooks/useOcrRun'
@@ -23,11 +24,34 @@ interface Props {
   banner?: React.ReactNode
 }
 
+/** Compare columns: share of the column height given to the page image, the rest to the text. */
+const STAGE_DEFAULT = 44
+const STAGE_KEY = 'browser-ocr:stage-pct'
+
+function readStage() {
+  try {
+    const saved = Number(localStorage.getItem(STAGE_KEY))
+    return saved ? clampStage(saved) : STAGE_DEFAULT
+  } catch {
+    return STAGE_DEFAULT
+  }
+}
+
 /** Shared page navigation, view tab, overlay choice and split-pane results workspace. */
 export function ResultsView({ slots, picks, busy, onPickChange, banner }: Props) {
   const [pageIdx, setPageIdx] = useState(0)
   const [view, setView] = useState<View>('rendered')
   const [overlay, setOverlay] = useState<Overlay>('lines')
+  // one split for both columns, so the two pages and the two texts stay level
+  const [stagePct, setStagePct] = useState(readStage)
+  const changeStage = (pct: number) => {
+    setStagePct(pct)
+    try {
+      localStorage.setItem(STAGE_KEY, String(Math.round(pct)))
+    } catch {
+      // storage blocked: the split lasts for this visit only
+    }
+  }
 
   const compare = slots.length > 1
   const count = Math.max(1, ...slots.map(slotPageCount))
@@ -146,6 +170,7 @@ export function ResultsView({ slots, picks, busy, onPickChange, banner }: Props)
             view={view}
             overlay={overlay}
             compare={compare}
+            stage={{ pct: stagePct, defaultPct: STAGE_DEFAULT, onChange: changeStage }}
             label={compare ? (i === 0 ? 'Left' : 'Right') : undefined}
             pick={picks?.[i]}
             busy={busy}

@@ -4,6 +4,7 @@ import { CopyButton } from '@/components/CopyButton'
 import { MarkdownView } from '@/components/MarkdownView'
 import { ModelPicker } from '@/components/ModelPicker'
 import { PageViewer, type Overlay } from '@/components/PageViewer'
+import { SplitHandle } from '@/components/SplitHandle'
 import { Elapsed, ProgressBar } from '@/components/Progress'
 import { slotStats, type View } from '@/lib/format'
 import { pageToJson } from '@/lib/json'
@@ -20,6 +21,8 @@ interface Props {
   view: View
   overlay: Overlay
   compare: boolean
+  /** compare mode: the adjustable page/text split, shared by both columns */
+  stage: { pct: number; defaultPct: number; onChange: (pct: number) => void }
   label?: string
   pick?: Pick
   busy?: boolean
@@ -96,7 +99,7 @@ function OutputContent({
 }
 
 /** Renders one model slot: split stage+output in single mode, or header+stacked panes in compare mode. */
-export function ResultColumn({ slot, pageIdx, view, overlay, compare, label = '', pick, busy = false, onPickChange }: Props) {
+export function ResultColumn({ slot, pageIdx, view, overlay, compare, stage, label = '', pick, busy = false, onPickChange }: Props) {
   const page = slot.pages[pageIdx]
   const delta = slot.deltas[pageIdx]
   const markdown = page?.markdown ?? delta ?? ''
@@ -177,7 +180,10 @@ export function ResultColumn({ slot, pageIdx, view, overlay, compare, label = ''
           </div>
         ) : (
           <>
-            <div className="flex flex-col border-b bg-muted/30 dark:bg-muted/15 lg:h-[44%] lg:min-h-[250px] lg:shrink-0 lg:overflow-hidden">
+            <div
+              className="flex flex-col border-b bg-muted/30 dark:bg-muted/15 lg:h-(--stage) lg:min-h-[160px] lg:shrink-0 lg:overflow-hidden lg:border-b-0"
+              style={{ '--stage': `${stage.pct}%` } as React.CSSProperties}
+            >
               {page ? (
                 <PageViewer page={page} overlay={overlay} />
               ) : (
@@ -186,7 +192,8 @@ export function ResultColumn({ slot, pageIdx, view, overlay, compare, label = ''
                 </div>
               )}
             </div>
-            <div className="flex flex-col bg-background lg:min-h-[200px] lg:flex-1">
+            <SplitHandle value={stage.pct} defaultValue={stage.defaultPct} onChange={stage.onChange} />
+            <div className="flex flex-col bg-background lg:min-h-[160px] lg:flex-1">
               {slot.phase === 'error' && (
                 <div className="shrink-0 border-b border-destructive/30 bg-destructive/5 px-4 py-2 text-xs text-destructive break-words">
                   {slot.error}
