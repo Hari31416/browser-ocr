@@ -1,0 +1,21 @@
+{
+  "name": "@browser-ocr/runtime",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./rasterize": "./src/rasterize.ts",
+    "./worker": "./src/worker.ts"
+  },
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@browser-ocr/protocol": "workspace:*",
+    "pdfjs-dist": "^6.5.438"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  }
+}
