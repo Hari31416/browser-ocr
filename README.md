@@ -1,4 +1,6 @@
-# Browser OCR
+# ![Browser OCR](apps/web/public/favicon.svg) Browser OCR
+
+Live demo: [hari31416.github.io/browser-ocr](https://hari31416.github.io/browser-ocr/)
 
 OCR models that run entirely in the browser behind one generic protocol. Pick a model and a variant, drop in a PDF or
 an image, and get Markdown, structured JSON and bounding boxes back. Nothing is uploaded: models run in Web Workers
