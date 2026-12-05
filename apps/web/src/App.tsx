@@ -6,6 +6,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Dropzone } from '@/components/Dropzone'
 import { ModelPicker } from '@/components/ModelPicker'
 import { ResultsView } from '@/components/ResultsView'
+import { ThemeToggle } from '@/components/ThemeToggle'
 import { isSettled, useOcrRun } from '@/hooks/useOcrRun'
 import { defaultVariant, formatBytes } from '@/lib/format'
 import { makeSamplePage } from '@/lib/sample'
@@ -155,17 +156,20 @@ export default function App() {
           )}
         </div>
 
-        {run.kind === 'active' && (
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="max-w-44 truncate text-xs text-muted-foreground sm:max-w-64" title={run.name}>
-              {run.name}
-            </span>
-            <Button variant="outline" size="sm" onClick={newDocument}>
-              <FilePlus2 className="size-3.5" />
-              New document
-            </Button>
-          </div>
-        )}
+        <div className="flex min-w-0 items-center gap-2.5">
+          {run.kind === 'active' && (
+            <>
+              <span className="max-w-44 truncate text-xs text-muted-foreground sm:max-w-64" title={run.name}>
+                {run.name}
+              </span>
+              <Button variant="outline" size="sm" onClick={newDocument}>
+                <FilePlus2 className="size-3.5" />
+                New document
+              </Button>
+            </>
+          )}
+          <ThemeToggle />
+        </div>
       </header>
 
       {mode === 'compare' && run.kind === 'idle' && (
