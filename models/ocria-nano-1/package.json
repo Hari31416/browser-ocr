@@ -1,0 +1,14 @@
+{
+  "name": "@browser-ocr/model-ocria-nano-1",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": { ".": "./src/manifest.ts" },
+  "scripts": { "typecheck": "tsc --noEmit" },
+  "dependencies": {
+    "@browser-ocr/protocol": "workspace:*",
+    "@browser-ocr/runtime": "workspace:*",
+    "@llamaindex/liteparse-wasm": "^2.21.3"
+  },
+  "devDependencies": { "typescript": "~7.0.2" }
+}
