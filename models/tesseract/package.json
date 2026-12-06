@@ -1,0 +1,23 @@
+{
+  "name": "@browser-ocr/model-tesseract",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/manifest.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@browser-ocr/protocol": "workspace:*",
+    "@browser-ocr/runtime": "workspace:*",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0"
+  }
+}
