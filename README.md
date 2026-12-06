@@ -6,8 +6,9 @@ OCR models that run entirely in the browser behind one generic protocol. Pick a 
 an image, and get Markdown, structured JSON and bounding boxes back. Nothing is uploaded: models run in Web Workers
 and only their files are downloaded (then cached by the browser).
 
-Models so far: [OCRia-nano-1](https://huggingface.co/llamaindex/OCRia-nano-1) (document mode, LiteParse) and
-[Indra OCR](https://huggingface.co/datalab-to/indra-ocr) (page mode, Pyodide + ONNX Runtime Web; needs Chrome or Edge).
+Models so far: [OCRia-nano-1](https://huggingface.co/llamaindex/OCRia-nano-1) (document mode, LiteParse),
+[Indra OCR](https://huggingface.co/datalab-to/indra-ocr) (page mode, Pyodide + ONNX Runtime Web; needs Chrome or Edge) and
+[Tesseract](https://github.com/tesseract-ocr/tesseract) (page mode, tesseract.js; English; runs in any modern browser).
 
 ## Run
 

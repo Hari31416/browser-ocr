@@ -82,20 +82,20 @@ The same document can also be compared across two variants of one model (two slo
 
 ## Mapping the existing demos
 
-| | OCRia-nano-1 | Indra OCR |
-|---|---|---|
-| `input` | `{ mode: 'document', accepts: ['pdf', 'image'] }` | `{ mode: 'page', color: 'gray', pdfDpi: 200, maxPixels: 20e6 }` |
-| `requirements` | none | `['wasm-jspi']` |
-| variants | `fast` / `multilingual` / `full` | `quick` / `standard` / `full` |
-| model download | library fetches; adapter wraps it with `ctx.cachedFetch` | pinned `manifest.json`; adapter calls `ctx.fetchAssets` |
-| pages | `recognizeDocument` yields all pages after `parse()` returns | `recognizePage`, one call per rendered page |
-| `unit` | `pt` | `px` |
-| `source` | `text-layer` for pages that skipped OCR, else `ocr` | always `ocr` |
-| `image` | from the library's screenshots | filled in by the host from its render |
-| `assets` | embedded PDF images (`img_p1_1.jpg`) | none |
-| `rotation` | `0` | from Indra's result |
-| block `kind` | `heading`→heading, `paragraph`→text, `list_item`→list, `table`/`merged_table`→table, `figure`→figure, `code`→code, `rule`→rule, `page_header`/`page_footer` | `Section-Header`→heading, `Text`→text, `List-Group`→list, `Table`→table, `Picture`→figure, `Caption`, `Footnote`, `Table-Of-Contents`→toc, `Form`, `Page-Header`/`Page-Footer` |
-| `raw` | LiteParse `LayoutBlock`s | Indra's `skew`, `vertical`, `source` |
+| | OCRia-nano-1 | Indra OCR | Tesseract |
+|---|---|---|---|
+| `input` | `{ mode: 'document', accepts: ['pdf', 'image'] }` | `{ mode: 'page', color: 'gray', pdfDpi: 200, maxPixels: 20e6 }` | `{ mode: 'page', color: 'gray', pdfDpi: 300, maxPixels: 25e6 }` (no `maxSide`: downscaling costs accuracy) |
+| `requirements` | none | `['wasm-jspi']` | none (no JSPI, WebGPU or cross-origin isolation) |
+| variants | `fast` / `multilingual` / `full` | `quick` / `standard` / `full` | `fast` / `best` (English; `tessdata_fast` / `tessdata_best`) |
+| model download | library fetches; adapter wraps it with `ctx.cachedFetch` | pinned `manifest.json`; adapter calls `ctx.fetchAssets` | tesseract.js downloads traineddata and keeps it in its own IndexedDB cache; its worker and core are bundled with the app |
+| pages | `recognizeDocument` yields all pages after `parse()` returns | `recognizePage`, one call per rendered page | `recognizePage`, one call per rendered page (tesseract.js runs as a nested worker) |
+| `unit` | `pt` | `px` | `px` |
+| `source` | `text-layer` for pages that skipped OCR, else `ocr` | always `ocr` | always `ocr` |
+| `image` | from the library's screenshots | filled in by the host from its render | filled in by the host |
+| `assets` | embedded PDF images (`img_p1_1.jpg`) | none | none |
+| `rotation` | `0` | from Indra's result | `0` (orientation detection would need `osd.traineddata`) |
+| block `kind` | `heading`→heading, `paragraph`→text, `list_item`→list, `table`/`merged_table`→table, `figure`→figure, `code`→code, `rule`→rule, `page_header`/`page_footer` | `Section-Header`→heading, `Text`→text, `List-Group`→list, `Table`→table, `Picture`→figure, `Caption`, `Footnote`, `Table-Of-Contents`→toc, `Form`, `Page-Header`/`Page-Footer` | one block per paragraph, PSM 3 (automatic layout; tesseract.js defaults to 6, which drops tables); `FLOWING_TEXT`/`PULLOUT_TEXT`→text (`VERTICAL_TEXT` dropped: the English model only reads it as garbage), `HEADING_IN_COLUMN`→heading, `CAPTION_TEXT`→caption, `EQUATION`→formula, `TABLE`→table, `*_IMAGE`→figure, `HORZ_LINE`/`VERT_LINE`→rule |
+| `raw` | LiteParse `LayoutBlock`s | Indra's `skew`, `vertical`, `source` | page confidence, psm, version and every word with box and confidence |
 
 ## Monorepo layout
 
@@ -111,12 +111,13 @@ packages/
 models/
   ocria-nano-1/        @browser-ocr/model-ocria-nano-1   manifest.ts, worker.ts
   indra-ocr/           @browser-ocr/model-indra-ocr      manifest.ts, worker.ts, python/, assets.json
+  tesseract/           @browser-ocr/model-tesseract      manifest.ts, worker.ts (tesseract.js as a nested worker)
 apps/
   web/                 Vite + React + Tailwind + shadcn: registry, picker, dropzone, viewer, comparison
 ```
 
 Dependency direction: `protocol` ← `runtime` ← `models/*` ← `apps/web`. A model package depends only on `protocol`
-and `runtime` plus its own engine libraries (LiteParse, Pyodide, ONNX Runtime Web, later Tesseract.js). Version pins a
+and `runtime` plus its own engine libraries (LiteParse, Pyodide, ONNX Runtime Web, Tesseract.js). Version pins a
 model needs at runtime (Pyodide and ONNX Runtime CDN URLs) live in the model package, not in the app's Vite config.
 
 ## Build order
@@ -127,4 +128,4 @@ model needs at runtime (Pyodide and ONNX Runtime CDN URLs) live in the model pac
 4. Full UI: picker, viewer with overlays, Markdown / rendered / JSON tabs.
 5. Comparison mode.
 6. GitHub Pages deploy.
-7. Later: Tesseract.js, then a streaming vision model.
+7. Tesseract.js (done), then a streaming vision model.
